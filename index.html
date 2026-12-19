@@ -161,6 +161,13 @@ async function viaClaude(s,clue,signal){
   return {best:v.best,more:(Array.isArray(v.more)?v.more:[]).filter(m=>m&&m.word).slice(0,7)};
 }
 
+async function viaApi(clue,signal){
+  const r=await fetch('api/find',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({clue}),signal});
+  if(!r.ok)return null;
+  const v=await r.json();
+  return v?.best?.word?{best:v.best,more:Array.isArray(v.more)?v.more:[]}:null;
+}
+
 const posName={n:'noun',v:'verb',adj:'adjective',adv:'adverb'};
 async function viaDatamuse(clue,signal){
   const r=await fetch('https://api.datamuse.com/words?'+new URLSearchParams({ml:clue,md:'dp',max:'9'}),{signal});
@@ -215,7 +222,11 @@ async function run(raw,label){
         res=null;
       }
     }
-    if(!res&&!s)res=await viaDatamuse(clue,my.signal);
+    if(!res&&!s){
+      res=await viaApi(clue,my.signal).catch(e=>{if(e?.name==='AbortError')throw e;return null});
+      if(my!==ctl)return;
+      if(!res)res=await viaDatamuse(clue,my.signal);
+    }
     if(my!==ctl)return;
     if(res){pal.classList.add('found');show(res)}
     else msg('that one\'s still hiding…','try describing it another way, or with fewer words.');
